@@ -127,7 +127,7 @@ language-servers = ["steel-language-server"]
 [[language]]
 name = "go"
 language-servers = ["gopls"]
-formatter = { command = "goimports" }
+formatter = { command = "gofmt" }
 auto-format = true
 
 # Language Config
