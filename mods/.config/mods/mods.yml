@@ -1,0 +1,46 @@
+# mods config (https://github.com/charmbracelet/mods)
+#
+# One provider: Google Gemini. The key comes from $env.GOOGLE_API_KEY, set in
+# ~/.config/nushell/env.nu (git-ignored), so it never lands in this repo.
+# Nushell helpers (gc, mods-gd, mc, ms, msl) call `--model lite`.
+# Model list: https://ai.google.dev/gemini-api/docs/models
+default-api: google
+default-model: gemini-3.5-flash-lite
+
+format-text:
+  markdown: 'Format the response as markdown without enclosing backticks.'
+  json: 'Format the response as json without enclosing backticks.'
+
+roles:
+  "default": []
+
+format: false
+role: "default"
+raw: false
+quiet: false
+temp: 1.0
+topp: 1.0
+topk: 50
+no-limit: false
+word-wrap: 80
+include-prompt-args: false
+include-prompt: 0
+max-retries: 5
+fanciness: 10
+status-text: Generating
+theme: charm
+# Large diffs are fine: Flash-Lite takes ~1M tokens of input.
+max-input-chars: 400000
+# Enough room for a commit message with a body (100 cut them off).
+max-completion-tokens: 1000
+
+apis:
+  google:
+    api-key-env: GOOGLE_API_KEY
+    models:
+      gemini-3.5-flash-lite:
+        aliases: ["lite", "flash-lite"]
+        max-input-chars: 400000
+      gemini-3.5-flash:
+        aliases: ["flash"]
+        max-input-chars: 400000

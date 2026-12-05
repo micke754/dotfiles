@@ -17,25 +17,19 @@
 # You can remove these comments if you want or leave
 
 # Environment Stuff
-# Paths
-
-# $env.PATH = (
-#   $env.PATH
-#   | append ~/.cargo/bin
-#   | append /home/kmichaels/.local/bin
-#   | append /home/kmichaels/Bash-Scripts
-#   | append /home/kmichaels/.bun/bin
-#   # | append /home/kmichaels/Open-Source/Mods/dist
-# )
-
-# Locale
-$env.LANG = "en_NZ.UTF-8"
+# Paths: mise's tool shims, then your own scripts. Omarchy's bash activates mise
+# itself, but nu (started directly by Ghostty) has to add the shims.
+$env.PATH = (
+  $env.PATH
+  | prepend ($env.HOME | path join ".local/share/mise/shims")
+  | append ($env.HOME | path join ".local/bin")
+  | uniq
+)
 
 # Helps gpg to know what prompt to use
 $env.GPG_TTY = (tty)
 
-$env.XDG_CONFIG_HOME = "/home/kmichaels/.config"
-$env.XDG_RUNTIME_DIR = "/mnt/wslg/runtime-dir"
+$env.XDG_CONFIG_HOME = ($env.HOME | path join ".config")
 
 # Topiary Nushell Fmt
 $env.TOPIARY_CONFIG_FILE = ($env.XDG_CONFIG_HOME | path join topiary languages.ncl)
@@ -54,8 +48,7 @@ def --env y [...args] {
 
 def add_newline [] {
   $in | each { |file|
-    let filename = if ($file | describe | str
-starts-with "record") { $file.name } else { $file }
+    let filename = if ($file | describe | str starts-with "record") { $file.name } else { $file }
     let content = (open $filename)
     if not ($content | str ends-with "\n") {
       $content + "\n" | save -f $filename
@@ -64,11 +57,7 @@ starts-with "record") { $file.name } else { $file }
 }
 
 def copy [] {
- xsel --clipboard
-}
-
-def copy-path [] {
-  powershell.exe -c "(pwd).Path" | copy
+ wl-copy
 }
 
 def daily-note [] {
@@ -109,20 +98,19 @@ def --env find-git-status [...args] {
 }
 
 # Aliases
-alias sudo = doas
-# alias hx = helix
+# Arch installs Helix as `helix`; keep the `hx` habit.
+alias hx = helix
+alias cl = clear
 alias cat = bat 
 alias ga = git add -A
 alias gd = git diff
 alias gl = git log --oneline --graph -n 10
 alias glf = git log --oneline --graph origin/main..HEAD
-alias gp = git push
+alias gpush = git push
+alias gpull = git pull
 alias gs = git status
 alias la = eza -a
 alias validate = databricks bundle validate
-alias npl = nix profile list
-
-# alias gemini = npx https://github.com/google-gemini/gemini-cli
 
 $env.config.show_banner = false
 $env.config.buffer_editor = "helix"
@@ -131,15 +119,13 @@ $env.config.shell_integration.osc133 = false
 $env.EDITOR = "helix"
 $env.DB_REPL_PAGER = "less"
 
-# Starship
-mkdir ($nu.data-dir | path join "vendor/autoload")
-starship init nu | save -f ($nu.data-dir | path join "vendor/autoload/starship.nu")
-
-# Zoxide
-zoxide init --cmd cd nushell | save -f ~/.zoxide.nu
-
-# Zoxide
-source ~/.zoxide.nu
+# Starship and zoxide: generate their scripts into the vendor autoload folder,
+# which nu loads after this file. (A `source` line here would be checked before
+# the file exists and stop the whole config on a fresh machine.)
+let autoload_dir = ($nu.data-dir | path join "vendor/autoload")
+mkdir $autoload_dir
+starship init nu | save -f ($autoload_dir | path join "starship.nu")
+zoxide init --cmd cd nushell | save -f ($autoload_dir | path join "zoxide.nu")
 
 def replace-env [] {
   ls **/*.sql | each {
@@ -162,7 +148,7 @@ def "mods-gd-continue" [] {
     [optional footer(s)]
   """
   | str trim
-  | xsel --clipboard
+  | wl-copy
 }
 
 def "mods-gd" [] {
@@ -176,7 +162,7 @@ def "mods-gd" [] {
     [optional footer(s)]
   """
   | str trim
-  | xsel --clipboard
+  | wl-copy
 }
 
 def "gc" [] {
@@ -234,7 +220,7 @@ def "gc" [] {
 
   if ($input_for_mods == "") {
     print "No changes to commit."
-    
+    return
   }
 
 
@@ -259,7 +245,7 @@ def "gc" [] {
   docs: update installation instructions
   """
   | str trim
-  | xsel --clipboard
+  | wl-copy
 
   # Run git commit with all changes staged
   git commit -a
@@ -273,33 +259,15 @@ def "gc" [] {
 }
 
 def "mc" [] {
-  mods --list; mods --continue (xsel --clipboard)
+  mods --list; mods --continue (wl-paste --no-newline)
 }
 
 def "ms" [] {
-  mods --list; mods --show (xsel --clipboard) | hx
+  mods --list; mods --show (wl-paste --no-newline) | hx
 }
 
 def "msl" [] {
-  mods --show-last; mods --show (xsel --clipboard) | hx
-}
-
-def "agenda" [] {
-  gcalcli agenda now | tail -n +3 | str trim | head -n 7
-}
-
-def nix-profile-replace [
-  flake_dir: string
-] {
-  let clean_name: string = ($flake_dir | str trim --right --char "/")
-
-  print $"Removing profile: ($clean_name)"
-  nix profile remove $clean_name | tee { print } | complete
-
-  print $"Installing from ($clean_name)/"
-  nix profile install $"($clean_name)/"  | tee { print } | complete
-  
-  print "SUCCESS: Profile replaced."
+  mods --show-last; mods --show (wl-paste --no-newline) | hx
 }
 
 def "db pick" [resource: string] {
@@ -384,7 +352,7 @@ def "db start cluster" [] {
   | split row ' '
 
   let cluster_id: string = $cluster.0
-  let cluster_name: string = $cluster | skip 1
+  let cluster_name: string = ($cluster | skip 1 | str join ' ')
 
   print $"Starting up databricks cluster ($cluster_name)"
 
@@ -402,25 +370,12 @@ def "tmux choose" [] {
   tmux attach -t $session_name
 }
 
-# Completions
+# Completions (carapace, installed by mise)
 let carapace_completer = {|spans|
   carapace $spans.0 nushell ...$spans | from json
 }
 
-let fish_completer = {|spans|
-  fish --command $"complete '--do-complete=($spans | str join ' ')'"
-  | from tsv --flexible --noheaders --no-infer
-  | rename value description
-  | update value {
-    if ($in | path exists) { $'"($in | str replace "\"" "\\\"")"' } else { $in }
-  }
-}
-
-$env.config.completions.external =  {
+$env.config.completions.external = {
   enable: true
   completer: $carapace_completer
-}
-$env.config.completions.external =  {
-  enable: false
-  completer: $fish_completer
 }
