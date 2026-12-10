@@ -115,6 +115,13 @@ alias validate = databricks bundle validate
 $env.config.show_banner = false
 $env.config.buffer_editor = "helix"
 $env.config.edit_mode = "vi"
+$env.config.keybindings ++= [{
+  name: ctrl_bracket_normal_mode
+  modifier: control
+  keycode: 'char_['
+  mode: vi_insert
+  event: { send: switchmode, mode: vi_normal }
+}]
 $env.config.shell_integration.osc133 = false
 $env.EDITOR = "helix"
 $env.DB_REPL_PAGER = "less"
